@@ -1,0 +1,1804 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gulberg Block Puzzle - Arcade Game</title>
+    
+    <!-- Premium Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS (via CDN for standalone fallback) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Outfit", "ui-sans-serif", "system-ui", "sans-serif"],
+              mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"]
+            }
+          }
+        }
+      }
+    </script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Adsterra network wide integration script -->
+    <script async src="https://pl29689616.effectivecpmnetwork.com/ab/6a/91/ab6a914f8ec967006500077ca1af1722.js"></script>
+
+    <style>
+      /* Glowing Pulse and Retro Visual Effects */
+      body {
+        user-select: none;
+        -webkit-user-select: none;
+        overflow-x: hidden;
+        transition: background-color 0.4s ease, color 0.4s ease;
+      }
+
+      /* Retro design blocks bevel */
+      .classic-bevel {
+        box-shadow: 
+          inset 2.5px 2.5px 0px rgba(255, 255, 255, 0.4),
+          inset -2.5px -2.5px 0px rgba(0, 0, 0, 0.4);
+      }
+
+      /* Glass panel backdrop filters */
+      .glass-panel-dark {
+        background: rgba(15, 22, 42, 0.75);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .glass-panel-light {
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+      }
+
+      /* Disables regular cursor when dynamic blocks are dragged above for precision tracking */
+      .drag-active {
+        cursor: none !important;
+      }
+
+      /* Subtle line-clear burst animation */
+      @keyframes cell-burst {
+        0% {
+          transform: scale(1);
+          opacity: 1;
+          filter: brightness(2) saturate(1.5);
+        }
+        100% {
+          transform: scale(0.15);
+          opacity: 0;
+          filter: brightness(0.5);
+        }
+      }
+
+      .animate-cell-burst {
+        animation: cell-burst 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+
+      /* Playful splash screen entry animation */
+      @keyframes float-up {
+        0% { transform: translateY(20px); opacity: 0; }
+        100% { transform: translateY(0); opacity: 1; }
+      }
+
+      .animate-float-up {
+        animation: float-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+
+      /* Shake animation for Game Over panel impact */
+      @keyframes shake {
+        10%, 90% { transform: translate3d(-1px, 0, 0); }
+        20%, 80% { transform: translate3d(2px, 0, 0); }
+        35%, 45%, 65%, 75% { transform: translate3d(-3px, 0, 0); }
+        30%, 50%, 70% { transform: translate3d(3px, 0, 0); }
+      }
+
+      .animate-shake {
+        animation: shake 0.35s cubic-bezier(.36,.07,.19,.97) both;
+      }
+
+      /* Floating Point Bubbles */
+      @keyframes pop-bubble {
+        0% {
+          transform: translateY(0) scale(1);
+          opacity: 1;
+        }
+        100% {
+          transform: translateY(-80px) scale(1.3);
+          opacity: 0;
+        }
+      }
+      .animate-pop-bubble {
+        animation: pop-bubble 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+
+      /* Custom stylized scrollbars inside local leaderboards */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #475569;
+        border-radius: 3px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #64748b;
+      }
+
+      /* Custom responsive overrides to scale the board size up beautifully */
+      @media (min-width: 640px) {
+        main {
+          max-width: 440px !important;
+          gap: 1.25rem !important;
+        }
+        #grid-container-wrapper, #holding-tray-wrapper {
+          max-width: 420px !important;
+          padding: 1.25rem !important;
+        }
+      }
+      
+      /* Fullscreen expansion overrides */
+      :fullscreen body {
+        padding: 1.5rem !important;
+        background: radial-gradient(circle at center, #1e1b4b 0%, #030712 100%) !important;
+      }
+      :fullscreen main {
+        max-width: 500px !important;
+      }
+      :fullscreen #grid-container-wrapper, :fullscreen #holding-tray-wrapper {
+        max-width: 460px !important;
+      }
+    </style>
+  </head>
+  <body class="dark min-h-screen py-3 px-3 flex flex-col items-center justify-between select-none overflow-x-hidden bg-gradient-to-tr from-[#e0f2fe] via-[#fdf2f8] to-[#fef3c7] dark:from-[#090b14] dark:to-[#0c0f1d] text-slate-800 dark:text-slate-100 transition-all duration-500">
+    
+    <!-- Neon backdrops (glowing behind dynamically) -->
+    <div class="absolute top-[-15%] left-[-10%] w-[55%] h-[40%] bg-cyan-400/15 dark:bg-cyan-500/5 rounded-full blur-[100px] pointer-events-none"></div>
+    <div class="absolute bottom-[-10%] right-[-10%] w-[50%] h-[40%] bg-pink-400/15 dark:bg-pink-500/5 rounded-full blur-[100px] pointer-events-none"></div>
+    <div class="absolute top-[30%] right-[10%] w-[35%] h-[35%] bg-yellow-400/15 dark:bg-amber-500/5 rounded-full blur-[120px] pointer-events-none"></div>
+
+    <!-- Active Pop Score Floating Points Overlay -->
+    <div id="pop-container" class="fixed inset-0 pointer-events-none z-50"></div>
+
+    <!-- Main Game Responsive Workspace Container -->
+    <div class="w-full max-w-5xl mx-auto flex flex-col lg:flex-row items-center lg:items-start lg:justify-center gap-6 my-auto z-10 p-1 relative">
+
+      <!-- LEFT SIDEBAR: Sponsored Vertical Banner & Fast Guidance (Displays on screens >= 1024px) -->
+      <aside class="hidden lg:flex flex-col gap-3 w-[180px] shrink-0 sticky top-6 select-none animate-float-up">
+        <!-- Sponsored Sidebar Panel Card -->
+        <div class="glass-style-card rounded-2xl p-2.5 border border-slate-200 dark:border-white/5 shadow-lg flex flex-col items-center">
+          <span class="text-[8.5px] font-bold text-slate-400 dark:text-slate-500 tracking-widest uppercase font-mono mb-2">Sponsor Banner</span>
+          <div class="rounded-xl border border-dashed border-slate-200 dark:border-slate-800/80 bg-slate-100/50 dark:bg-slate-950/40 p-0.5 flex items-center justify-center overflow-hidden" style="width: 160px; height: 300px;">
+            <!-- Adsterra script tag key: 455cc0d6e0a8ad5c90f51a9459eb3e88 -->
+            <script type="text/javascript">
+              atOptions = {
+                'key' : '455cc0d6e0a8ad5c90f51a9459eb3e88',
+                'format' : 'iframe',
+                'height' : 300,
+                'width' : 160,
+                'params' : {}
+              };
+            </script>
+            <script type="text/javascript" src="https://www.highperformanceformat.com/455cc0d6e0a8ad5c90f51a9459eb3e88/invoke.js"></script>
+          </div>
+        </div>
+
+        <!-- Fast Tips Help Card -->
+        <div class="glass-style-card rounded-2xl p-4 border border-slate-200 dark:border-white/5 text-[10.5px] text-slate-500 dark:text-slate-400 leading-relaxed shadow-md animate-glow-pulse">
+          <h4 class="font-extrabold text-cyan-500 dark:text-cyan-400 uppercase tracking-widest font-mono mb-1.5 flex items-center gap-1">
+            <i data-lucide="help-circle" class="h-3.5 w-3.5"></i> QUICK INFO
+          </h4>
+          <p class="mb-2">Place block shapes onto the 8x8 Board. Complete entire lines to incinerate tiles & stack high combination multipliers!</p>
+          <div class="flex items-center gap-1.5 text-[8.5px] font-semibold uppercase text-slate-500 dark:text-slate-500 font-mono">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Leaderboard Active
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Game Frame Card -->
+      <main class="w-full max-w-[340px] flex flex-col gap-2 select-none">
+      
+      <!-- HEADER DASHBOARD PANEL -->
+      <header class="w-full flex flex-col gap-2 relative select-none">
+        
+        <!-- Top Toolbar with Branding, Fullscreen, Darkmode, Sound & guides -->
+        <div class="flex items-center justify-between gap-1">
+          <!-- Branded logo with neon click action -->
+          <div class="flex items-center gap-1.5 cursor-pointer" id="logo-trigger">
+            <div class="p-1 px-1.5 rounded-lg bg-gradient-to-tr from-cyan-500 to-purple-600 shadow-md flex items-center justify-center">
+              <i data-lucide="sparkles" class="h-3.5 w-3.5 text-white animate-pulse"></i>
+            </div>
+            <div>
+              <h1 class="text-xs font-black tracking-wider bg-gradient-to-r from-cyan-600 via-fuchsia-600 to-amber-500 dark:from-cyan-400 dark:via-fuchsia-400 dark:to-yellow-300 bg-clip-text text-transparent select-none uppercase leading-none">
+                GULBERG <span class="text-slate-800 dark:text-white">PUZZLE</span>
+              </h1>
+              <p class="text-[7.5px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase font-mono leading-none mt-0.5">
+                Arcade Block System
+              </p>
+            </div>
+          </div>
+
+          <!-- Settings Pill Controls -->
+          <div class="flex items-center gap-1">
+            <!-- Fullscreen Toggle Button -->
+            <button onclick="toggleFullscreenMode()" class="p-1.5 rounded-lg border border-slate-200 dark:border-white/5 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-cyan-500 dark:hover:text-cyan-400 transition-all cursor-pointer shadow-sm" id="fullscreen-btn" title="Fullscreen Mode Toggle">
+              <i data-lucide="maximize" class="h-3.5 w-3.5"></i>
+            </button>
+
+            <!-- Dark / Light Mode Conversion Button -->
+            <button onclick="toggleThemeMode()" class="p-1.5 rounded-lg border border-slate-200 dark:border-white/5 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-cyan-500 dark:hover:text-cyan-400 transition-all cursor-pointer shadow-sm" id="theme-mode-btn" title="Light / Dark Mode Conversion">
+              <i data-lucide="sun" class="h-3.5 w-3.5 text-amber-500 dark:text-cyan-400"></i>
+            </button>
+
+            <!-- Theme Select Switcher -->
+            <div class="flex items-center bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-lg p-0.5" id="theme-selector-pill">
+              <button onclick="setThemeType('neon')" id="theme-btn-neon" class="px-1.5 py-0.5 text-[8.5px] rounded-md font-bold transition-all capitalize border border-transparent bg-white dark:bg-slate-800 text-cyan-600 dark:text-cyan-400 shadow-sm">
+                neon
+              </button>
+              <button onclick="setThemeType('glass')" id="theme-btn-glass" class="px-1.5 py-0.5 text-[8.5px] rounded-md font-bold transition-all capitalize border border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-gray-200">
+                glass
+              </button>
+              <button onclick="setThemeType('retro')" id="theme-btn-retro" class="px-1.5 py-0.5 text-[8.5px] rounded-md font-bold transition-all capitalize border border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-gray-200">
+                retro
+              </button>
+            </div>
+
+            <!-- Web synthesized Sound Control Switches -->
+            <div class="flex items-center gap-0.5 bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 p-0.5 rounded-lg">
+              <button onclick="toggleAudioSfx()" id="sfx-toggle-btn" class="p-1 rounded-md transition-all bg-white dark:bg-slate-800 text-cyan-600 dark:text-cyan-400 shadow-sm" title="Mute/Unmute SFX">
+                <i data-lucide="volume-2" class="h-3 w-3"></i>
+              </button>
+              <button onclick="toggleAudioMusic()" id="music-toggle-btn" class="p-1 rounded-md transition-all text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-gray-200" title="Play Procedural Synth Beats">
+                <i data-lucide="music" class="h-3 w-3"></i>
+              </button>
+            </div>
+
+            <!-- Gameplay Manual Instructions -->
+            <button onclick="toggleManualPanel()" id="manual-toggle-btn" class="p-1 rounded-md transition-all border bg-slate-200 dark:bg-slate-900 border-slate-300 dark:border-white/5 text-slate-500 dark:text-slate-400 hover:text-cyan-500 dark:text-cyan-400 hover:border-cyan-500/25" title="How to play">
+              <i data-lucide="help-circle" class="h-3.5 w-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- High-contrast score stat panels -->
+        <div class="grid grid-cols-3 gap-1.5">
+          <!-- Active Score -->
+          <div class="glass-style-card rounded-xl py-1.5 px-2 flex flex-col items-center justify-center relative overflow-hidden shadow-sm transition-all border border-slate-200 dark:border-white/5">
+            <p class="text-[8px] font-bold text-slate-400 dark:text-slate-500 tracking-widest uppercase font-mono mb-0.5">SCORE</p>
+            <div id="score-val" class="text-base font-black font-mono text-slate-700 dark:text-white leading-none">0</div>
+            <div class="absolute bottom-0 inset-x-0 h-0.5 bg-cyan-500"></div>
+          </div>
+
+          <!-- Personal High Best -->
+          <div class="glass-style-card rounded-xl py-1.5 px-2 flex flex-col items-center justify-center relative overflow-hidden shadow-sm transition-all border border-slate-200 dark:border-white/5">
+            <p class="text-[8px] font-bold text-slate-400 dark:text-slate-500 tracking-widest uppercase font-mono mb-0.5 flex items-center gap-0.5">
+              <i data-lucide="trophy" class="h-2 w-2 text-yellow-500"></i> BEST
+            </p>
+            <div id="highscore-val" class="text-base font-black font-mono text-yellow-600 dark:text-yellow-400 leading-none">0</div>
+            <div class="absolute bottom-0 inset-x-0 h-0.5 bg-yellow-500"></div>
+          </div>
+
+          <!-- Hot Combo Multiplier -->
+          <div id="combo-card-container" class="glass-style-card rounded-xl py-1.5 px-2 flex flex-col items-center justify-center relative overflow-hidden transition-all shadow-sm border border-slate-200 dark:border-white/5">
+            <p class="text-[8px] font-bold text-slate-400 dark:text-slate-500 tracking-widest uppercase font-mono mb-0.5 flex items-center gap-0.5">
+              <i data-lucide="flame" class="h-2 w-2 text-slate-400 dark:text-slate-500" id="combo-badge-icon"></i> COMBO
+            </p>
+            <div id="combo-val" class="text-base font-black font-mono text-slate-400 dark:text-slate-500 leading-none">0x</div>
+            <div class="absolute bottom-0 inset-x-0 h-0.5 bg-transparent" id="combo-active-strip"></div>
+          </div>
+        </div>
+
+        <!-- How To Play Informational Overlay -->
+        <div id="manual-panel" class="hidden glass-style-card border border-cyan-500/20 rounded-xl p-3 shadow-xl select-none text-[11px] text-slate-600 dark:text-slate-300 flex flex-col gap-1 z-20">
+          <h3 class="font-extrabold text-cyan-600 dark:text-cyan-400 uppercase tracking-widest flex items-center gap-1 font-mono mb-0.5">
+            <i data-lucide="info" class="h-3.5 w-3.5"></i> HOW TO PLAY GULBERG PUZZLE:
+          </h3>
+          <ul class="list-disc pl-3.5 flex flex-col gap-0.5 text-slate-600 dark:text-slate-400">
+            <li><strong class="text-slate-850 dark:text-white">Mouse/Touch Drag:</strong> Drag any shape from bottom hold slots on the screen and drop onto the 8x8 Board to place it.</li>
+            <li><strong class="text-slate-850 dark:text-white">Laptop Trackpad / Click Mode:</strong> Click a shape to highlight it, hover over the grid, and click any valid grid cell to drop.</li>
+            <li><strong class="text-slate-850 dark:text-white">Line Clear Collapses:</strong> Build vertical/horizontal lines across the board to clear them and stack combo index score!</li>
+          </ul>
+        </div>
+      </header>
+
+      <!-- ADSTERRA AD SLOT: 320x50 Banner Space -->
+      <div class="w-full flex flex-col items-center justify-center my-1.5">
+        <span class="text-[8px] font-bold text-slate-400 dark:text-slate-500 tracking-widest uppercase font-mono mb-0.5">Sponsor Ad</span>
+        <div class="relative overflow-hidden rounded-xl border border-dashed border-slate-200 dark:border-slate-800/80 bg-slate-100/50 dark:bg-slate-950/40 flex items-center justify-center p-0.5" style="width: 320px; height: 50px;">
+          <!-- Embed Adsterra Script key: c2ea9f7bcfaa6395a050154bad6cdbc5 -->
+          <script type="text/javascript">
+            atOptions = {
+              'key' : 'c2ea9f7bcfaa6395a050154bad6cdbc5',
+              'format' : 'iframe',
+              'height' : 50,
+              'width' : 320,
+              'params' : {}
+            };
+          </script>
+          <script type="text/javascript" src="https://www.highperformanceformat.com/c2ea9f7bcfaa6395a050154bad6cdbc5/invoke.js"></script>
+        </div>
+      </div>
+
+      <!-- 8X8 DIGITAL GAMEPLAY BOARD -->
+      <div id="grid-container-wrapper" class="relative w-full max-w-[320px] aspect-square mx-auto p-1.5 rounded-2xl shadow-xl border border-slate-200 dark:border-white/10 select-none glass-style-card">
+        <!-- Ambience neon highlight backdrops -->
+        <div class="absolute inset-0 bg-gradient-to-tr from-cyan-500/5 via-purple-500/5 to-transparent rounded-2xl pointer-events-none blur-xl"></div>
+        
+        <!-- The actual Grid blocks coordinate container -->
+        <div id="arcade-block-grid" class="grid grid-cols-8 grid-rows-8 gap-[3px] w-full h-full p-0.5"></div>
+      </div>
+
+      <!-- Action Indicator Text for Select-to-Click users -->
+      <div id="action-tip-banner" class="hidden text-center justify-center animate-pulse py-0.5">
+        <span class="bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 rounded-full px-3 py-0.5 text-[9px] font-bold tracking-wider uppercase shadow-md leading-none">
+          TAP BOARD GRID CELL TO PLACE BLOCK!
+        </span>
+      </div>
+
+      <!-- BOTTOM SHAPE HOLDING DECK -->
+      <div id="holding-tray-wrapper" class="w-full max-w-[320px] mx-auto p-1.5 rounded-2xl relative border border-slate-200 dark:border-white/5 shadow-lg glass-style-card">
+        <div id="holding-deck-tray" class="grid grid-cols-3 gap-1.5"></div>
+      </div>
+
+      <!-- TWO ADSTERRA ADS & BOARD REPLAY CONTROLS GRID -->
+      <div class="w-full max-w-[320px] mx-auto flex flex-col gap-1 items-center justify-center mt-1">
+        
+        <!-- Replay & Reset Controller -->
+        <button onclick="triggerBoardReset()" class="px-3 py-1.5 bg-slate-200 dark:bg-slate-900/60 hover:bg-slate-300 dark:hover:bg-slate-900/90 border border-slate-300 dark:border-white/5 hover:border-slate-400 dark:hover:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg text-[9px] font-extrabold tracking-widest uppercase flex items-center gap-1 shadow-md transition-all active:scale-95 cursor-pointer">
+          <i data-lucide="rotate-ccw" class="h-3 w-3"></i> RESET GRID BOARD
+        </button>
+
+        <!-- Dynamic Sponsored Sidebar Panel: Height 300 x Width 160 (Hidden on large screen sidebar layout) -->
+        <div class="flex flex-col items-center mt-1.5 lg:hidden">
+          <span class="text-[8px] font-bold text-slate-400 dark:text-slate-500 tracking-widest uppercase font-mono mb-0.5">Sponsor Banner</span>
+          <div class="rounded-xl border border-dashed border-slate-200 dark:border-slate-800/80 bg-slate-100/50 dark:bg-slate-950/40 p-0.5 flex items-center justify-center overflow-hidden" style="width: 160px; height: 300px;">
+            <!-- Adsterra script tag key: 455cc0d6e0a8ad5c90f51a9459eb3e88 -->
+            <script type="text/javascript">
+              atOptions = {
+                'key' : '455cc0d6e0a8ad5c90f51a9459eb3e88',
+                'format' : 'iframe',
+                'height' : 300,
+                'width' : 160,
+                'params' : {}
+              };
+            </script>
+            <script type="text/javascript" src="https://www.highperformanceformat.com/455cc0d6e0a8ad5c90f51a9459eb3e88/invoke.js"></script>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+
+    </div>
+
+    <!-- FLOATING MICRO-DRAG WRAPPER FOR POINTER ACTIONS -->
+    <div id="floating-drag-ghost" class="fixed pointer-events-none z-50 select-none hidden flex flex-col gap-1.5"></div>
+
+    <!-- GAME OVER OVERLAY SCREEN MODAL -->
+    <div id="gameover-modal-overlay" class="fixed inset-0 bg-black/85 backdrop-blur-xl z-50 flex items-center justify-center p-4 overflow-y-auto hidden">
+      <div class="absolute inset-0 bg-gradient-to-tr from-purple-900/10 via-red-950/10 to-transparent pointer-events-none"></div>
+
+      <!-- Gameover Card -->
+      <div class="w-full max-w-sm glass-panel-dark border border-red-500/30 rounded-3xl p-5 shadow-2xl relative overflow-hidden flex flex-col items-center text-center animate-shake">
+        
+        <div class="absolute -top-12 left-1/2 -translate-x-1/2 w-44 h-44 rounded-full bg-red-500/10 blur-3xl pointer-events-none"></div>
+
+        <!-- Trophy visual ribbon -->
+        <div class="mb-3 relative animate-bounce">
+          <div class="w-14 h-14 rounded-full bg-gradient-to-tr from-red-500 via-orange-500 to-yellow-400 p-[2px] shadow-lg flex items-center justify-center">
+            <div class="w-full h-full rounded-full bg-slate-900 flex items-center justify-center">
+              <i data-lucide="trophy" class="h-7 w-7 text-yellow-500"></i>
+            </div>
+          </div>
+          <div id="new-record-tag" class="hidden absolute -bottom-1 -right-4 px-2 py-0.5 bg-yellow-400 text-black text-[8px] font-black tracking-widest uppercase rounded-full shadow border border-white animate-pulse">
+            NEW BEST
+          </div>
+        </div>
+
+        <!-- Headings -->
+        <h2 class="text-2xl font-black tracking-tight text-white mb-0.5 uppercase">GAME OVER</h2>
+        <p class="text-[9px] font-bold text-gray-400 tracking-widest uppercase mb-3.5 font-mono">
+          NO VALID PLACEMENTS MOVE REMAINING
+        </p>
+
+        <!-- Final stats metrics -->
+        <div class="w-full bg-slate-950/60 border border-white/5 rounded-2xl p-3.5 mb-3 relative shadow-inner">
+          <p class="text-[8px] font-bold tracking-widest text-gray-500 font-mono mb-0.5 uppercase">FINAL SCORE ACHIEVED</p>
+          <div id="go-final-score" class="text-4xl font-extrabold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-cyan-450 via-pink-450 to-yellow-350 font-mono py-1">0</div>
+          <div id="go-pb-status" class="text-[10px] font-bold text-gray-400 mt-1 font-mono flex items-center justify-center gap-1">
+            <i data-lucide="award" class="h-3.5 w-3.5 text-yellow-400"></i> BEST HIGH: 0
+          </div>
+        </div>
+
+        <!-- Stats row Grid -->
+        <div class="w-full grid grid-cols-2 gap-2 mb-3.5 font-mono text-xs">
+          <div class="bg-white/5 border border-white/5 rounded-xl p-2 flex flex-col items-center">
+            <i data-lucide="zap" class="h-3.5 w-3.5 text-cyan-450 mb-0.5"></i>
+            <span class="text-[8px] text-gray-500 font-bold uppercase">BLOCKS PLACED</span>
+            <span id="stat-blocks" class="text-white font-extrabold text-xs mt-0.5">0</span>
+          </div>
+          <div class="bg-white/5 border border-white/5 rounded-xl p-2 flex flex-col items-center">
+            <i data-lucide="flame" class="h-3.5 w-3.5 text-orange-450 mb-0.5"></i>
+            <span class="text-[8px] text-gray-500 font-bold uppercase">MAX COMBO</span>
+            <span id="stat-combo" class="text-white font-extrabold text-xs mt-0.5">0x</span>
+          </div>
+        </div>
+
+        <!-- Local High Score Leaderboard Entry Form -->
+        <form id="submission-card-form" class="w-full flex flex-col gap-1.5 mb-3 bg-cyan-950/10 border border-cyan-500/20 p-2.5 rounded-2xl">
+          <p class="text-[10px] font-semibold text-cyan-400 font-mono tracking-wider flex items-center justify-center gap-1 leading-none">
+            ✨ SUBMIT SCORE TO LOCAL LEADERBOARD:
+          </p>
+          <div class="flex gap-2">
+            <input type="text" id="player-initials-input" placeholder="ENTER INITIALS" class="flex-1 bg-black/50 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-center text-white font-mono tracking-widest font-extrabold focus:outline-none focus:border-cyan-400 uppercase" required maxlength="10">
+            <button type="submit" class="bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-black font-extrabold text-xs px-3 rounded-xl transition-all font-mono tracking-wider uppercase">SUBMIT</button>
+          </div>
+        </form>
+
+        <!-- Top Leaders Local Standings -->
+        <div class="w-full bg-slate-950/40 rounded-2xl p-3 border border-white/5 mb-4 text-left max-h-[105px] overflow-y-auto">
+          <h4 class="text-[8.5px] font-bold tracking-widest text-cyan-400 font-mono mb-1.5 uppercase flex items-center justify-between">
+            🏆 TOP LEADERS STANDINGS <span>(LOCAL CACHE)</span>
+          </h4>
+          <div id="modal-scores-list" class="flex flex-col gap-1 font-mono text-[11px]"></div>
+        </div>
+
+        <!-- Revive Board Link Action Button (Clears 50% blocks randomly) -->
+        <a id="revive-anchor-btn" href="https://www.effectivecpmnetwork.com/np2amtqkk?key=9511d11b59321f4e9abe0cadca38de2d" target="_blank" onclick="triggerBoardRevive(event)" class="w-full py-2.5 mb-2 px-3 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-black font-black text-[10px] tracking-widest uppercase rounded-2xl shadow-xl transition-all hover:scale-102 active:scale-98 duration-100 flex items-center justify-center gap-1.5 cursor-pointer border border-emerald-400/30">
+          <i data-lucide="zap" class="h-3.5 w-3.5 text-black animate-pulse"></i> ⚡ REVIVE BOARD (CLEAR 50% BLOCKS)
+        </a>
+
+        <!-- Replay Action -->
+        <button onclick="restartFromGameOver()" class="w-full py-2.5 bg-gradient-to-r from-red-500 via-orange-500 to-yellow-500 hover:from-red-400 hover:to-yellow-400 text-white font-black text-[10px] tracking-widest uppercase rounded-2xl shadow-xl transition-transform active:scale-98 duration-100 flex items-center justify-center gap-1.5 cursor-pointer">
+          <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i> REPLAY GULBERG PUZZLE
+        </button>
+
+      </div>
+    </div>
+
+
+    <!-- COMPACT FOOTER -->
+    <footer class="w-full text-center text-[9px] text-slate-400 dark:text-slate-600 font-mono select-none mt-2 border-t border-slate-200 dark:border-white/5 py-1 z-10 leading-none">
+      GULBERG BLOCK PUZZLE | SECURE PROCEDURAL WEB AUDIO SYNTHESIS
+    </footer>
+
+    <!-- INTERACTIVE ARCADE STANDALONE ENGINE SCRIPT -->
+    <script>
+      // ----------------------------------------------------
+      // GLOBAL CONFIGS & GAMEPLAY VARIABLES
+      // ----------------------------------------------------
+      const REVIVE_LINK = "https://www.effectivecpmnetwork.com/np2amtqkk?key=9511d11b59321f4e9abe0cadca38de2d";
+      const GRID_SIZE = 8;
+      
+      let isDarkThemeValue = true;
+      let activeThemeStyle = 'neon';
+      
+      let gameScore = 0;
+      let gameHighScore = 0;
+      let gameCombo = 0;
+      let gameMaxCombo = 0;
+      let blocksPlacedCount = 0;
+      
+      let gridBoard = [];
+      let currentHoldingShapes = [null, null, null];
+      
+      // Select controls (accessibility click mode)
+      let selectedShapeObj = null;
+      let selectedShapeIdx = null;
+
+      // Realtime pointer dragging coordinates
+      let draggedShapeObj = null;
+      let draggedShapeIdx = null;
+      let dragOffset = { x: 0, y: 0 };
+      let draggedElementSource = null;
+
+      // Current shape previews hover cells references
+      let currentHoverCells = [];
+      let currentHoverRow = null;
+      let currentHoverCol = null;
+
+      // Color glow palettes style - custom gradients upgraded for striking block coloring
+      const COLOR_PALETTES = {
+        neonCyan: { color: 'from-cyan-400 via-teal-300 to-blue-500 bg-cyan-500', glow: '#06b6d4' },
+        neonPink: { color: 'from-pink-400 via-fuchsia-400 to-purple-600 bg-pink-500', glow: '#ec4899' },
+        neonGold: { color: 'from-yellow-300 via-amber-400 to-orange-500 bg-yellow-450', glow: '#f59e0b' },
+        neonLime: { color: 'from-emerald-400 via-lime-300 to-lime-500 bg-lime-400', glow: '#84cc16' },
+        neonViolet: { color: 'from-violet-400 via-purple-500 to-pink-500 bg-violet-500', glow: '#8b5cf6' },
+        neonOrange: { color: 'from-orange-400 via-red-400 to-yellow-500 bg-orange-500', glow: '#f97316' },
+        neonEmerald: { color: 'from-emerald-400 via-teal-400 to-cyan-500 bg-emerald-500', glow: '#10b981' },
+        neonRuby: { color: 'from-rose-450 via-red-500 to-purple-600 bg-red-500', glow: '#f43f5e' }
+      };
+      const PALETTE_KEYS = Object.keys(COLOR_PALETTES);
+
+      // Shapes template matrix mappings
+      const SHAPE_DECK_TEMPLATES = [
+        { matrix: [[1]], name: 'dot', colorKey: 'neonLime' },
+        { matrix: [[1, 1]], name: 'line_h_2', colorKey: 'neonCyan' },
+        { matrix: [[1], [1]], name: 'line_v_2', colorKey: 'neonCyan' },
+        { matrix: [[1, 1, 1]], name: 'line_h_3', colorKey: 'neonGold' },
+        { matrix: [[1], [1], [1]], name: 'line_v_3', colorKey: 'neonGold' },
+        { matrix: [[1, 1, 1, 1]], name: 'line_h_4', colorKey: 'neonPink' },
+        { matrix: [[1], [1], [1], [1]], name: 'line_v_4', colorKey: 'neonPink' },
+        { matrix: [[1, 1, 1, 1, 1]], name: 'line_h_5', colorKey: 'neonRuby' },
+        { matrix: [[1], [1], [1], [1], [1]], name: 'line_v_5', colorKey: 'neonRuby' },
+        { matrix: [[1, 1], [1, 1]], name: 'square_2', colorKey: 'neonViolet' },
+        { matrix: [[1, 1, 1], [1, 1, 1], [1, 1, 1]], name: 'square_3', colorKey: 'neonOrange' },
+        { matrix: [[1, 1, 1], [0, 1, 0]], name: 't_shape_1', colorKey: 'neonGold' },
+        { matrix: [[0, 1, 0], [1, 1, 1]], name: 't_shape_2', colorKey: 'neonGold' },
+        { matrix: [[1, 0], [1, 1], [1, 0]], name: 't_shape_3', colorKey: 'neonGold' },
+        { matrix: [[1, 1, 0], [0, 1, 1]], name: 'z_shape', colorKey: 'neonEmerald' },
+        { matrix: [[0, 1, 1], [1, 1, 0]], name: 's_shape', colorKey: 'neonEmerald' },
+        { matrix: [[1, 1], [1, 0]], name: 'corner_mini_1', colorKey: 'neonCyan' },
+        { matrix: [[1, 1], [0, 1]], name: 'corner_mini_2', colorKey: 'neonCyan' },
+        { matrix: [[1, 0], [1, 1]], name: 'corner_mini_3', colorKey: 'neonCyan' },
+        { matrix: [[0, 1], [1, 1]], name: 'corner_mini_4', colorKey: 'neonCyan' },
+        { matrix: [[1, 1, 1], [1, 0, 0], [1, 0, 0]], name: 'l_large_1', colorKey: 'neonPink' },
+        { matrix: [[1, 1, 1], [0, 0, 1], [0, 0, 1]], name: 'l_large_2', colorKey: 'neonPink' },
+        { matrix: [[1, 0, 0], [1, 0, 0], [1, 1, 1]], name: 'l_large_3', colorKey: 'neonPink' },
+        { matrix: [[0, 0, 1], [0, 0, 1], [1, 1, 1]], name: 'l_large_4', colorKey: 'neonPink' }
+      ];
+
+      // ----------------------------------------------------
+      // PROCEDURAL HIGH-FIDELITY WEB AUDIO SYNTHESIZER
+      // ----------------------------------------------------
+      class ProceduralSynthesizer {
+        constructor() {
+          this.ctx = null;
+          this.isSfxEnabled = true;
+          this.isMusicEnabled = false;
+          this.musicInterval = null;
+          this.isMusicPlaying = false;
+        }
+
+        initContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        }
+
+        playSoftTick() {
+          if (!this.isSfxEnabled) return;
+          this.initContext();
+          if (!this.ctx) return;
+
+          try {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(220, this.ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1200, this.ctx.currentTime + 0.05);
+
+            gain.gain.setValueAtTime(0.04, this.ctx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.001, this.ctx.currentTime + 0.05);
+
+            osc.start();
+            osc.stop(this.ctx.currentTime + 0.05);
+          } catch (e) {}
+        }
+
+        playThumpPlace() {
+          if (!this.isSfxEnabled) return;
+          this.initContext();
+          if (!this.ctx) return;
+
+          try {
+            const now = this.ctx.currentTime;
+            
+            const osc1 = this.ctx.createOscillator();
+            const gain1 = this.ctx.createGain();
+            osc1.connect(gain1);
+            gain1.connect(this.ctx.destination);
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(140, now);
+            osc1.frequency.exponentialRampToValueAtTime(70, now + 0.15);
+            gain1.gain.setValueAtTime(0.12, now);
+            gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc1.start();
+            osc1.stop(now + 0.18);
+
+            const osc2 = this.ctx.createOscillator();
+            const gain2 = this.ctx.createGain();
+            osc2.connect(gain2);
+            gain2.connect(this.ctx.destination);
+            osc2.type = 'triangle';
+            osc2.frequency.setValueAtTime(800, now);
+            osc2.frequency.exponentialRampToValueAtTime(300, now + 0.06);
+            gain2.gain.setValueAtTime(0.02, now);
+            gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+            osc2.start();
+            osc2.stop(now + 0.07);
+          } catch (e) {}
+        }
+
+        playBuzzerIllegal() {
+          if (!this.isSfxEnabled) return;
+          this.initContext();
+          if (!this.ctx) return;
+
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(120, now);
+            osc.frequency.setValueAtTime(100, now + 0.08);
+
+            const bpf = this.ctx.createBiquadFilter();
+            bpf.type = 'bandpass';
+            bpf.frequency.setValueAtTime(300, now);
+
+            osc.disconnect(gain);
+            osc.connect(bpf);
+            bpf.connect(gain);
+
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.setValueAtTime(0.0, now + 0.06);
+            gain.gain.setValueAtTime(0.08, now + 0.08);
+            gain.gain.linearRampToValueAtTime(0.001, now + 0.18);
+
+            osc.start();
+            osc.stop(now + 0.2);
+          } catch (e) {}
+        }
+
+        playChimeClear(level = 0) {
+          if (!this.isSfxEnabled) return;
+          this.initContext();
+          if (!this.ctx) return;
+
+          try {
+            const now = this.ctx.currentTime;
+            const scales = [
+              [261.63, 329.63, 392.00, 440.00, 523.25], // C Major
+              [293.66, 349.23, 440.00, 523.25, 587.33], // D Minor 7
+              [329.63, 392.00, 493.88, 587.33, 659.25], // Em pentatonic
+              [392.00, 440.00, 523.25, 587.33, 698.46, 783.99] // High G Maj
+            ];
+
+            const scale = scales[Math.min(level - 1, scales.length - 1)] || scales[0];
+            scale.forEach((freq, idx) => {
+              if (!this.ctx) return;
+              const noteTime = now + idx * 0.07;
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, noteTime);
+
+              gain.gain.setValueAtTime(0, now);
+              gain.gain.linearRampToValueAtTime(0.08, noteTime + 0.01);
+              gain.gain.exponentialRampToValueAtTime(0.001, noteTime + 0.4);
+
+              osc.start(noteTime);
+              osc.stop(noteTime + 0.45);
+            });
+          } catch (e) {}
+        }
+
+        playGameOverSweep() {
+          if (!this.isSfxEnabled) return;
+          this.initContext();
+          if (!this.ctx) return;
+
+          try {
+            const now = this.ctx.currentTime;
+            const freqs = [150, 225, 300, 375];
+
+            freqs.forEach((freq) => {
+              if (!this.ctx) return;
+              const osc = this.ctx.createOscillator();
+              const filter = this.ctx.createBiquadFilter();
+              const gain = this.ctx.createGain();
+
+              osc.connect(filter);
+              filter.connect(gain);
+              gain.connect(this.ctx.destination);
+
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(freq, now);
+              osc.frequency.linearRampToValueAtTime(freq * 0.5, now + 1.2);
+
+              filter.type = 'lowpass';
+              filter.frequency.setValueAtTime(800, now);
+              filter.frequency.exponentialRampToValueAtTime(50, now + 1.25);
+
+              gain.gain.setValueAtTime(0.06, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+
+              osc.start();
+              osc.stop(now + 1.5);
+            });
+          } catch (e) {}
+        }
+
+        startMusicArpeggiator() {
+          if (this.isMusicPlaying) return;
+          this.isMusicPlaying = true;
+          let tempo = 0;
+
+          const chordProg = [
+            [130.81, 164.81, 196.00, 246.94], // Cmaj7
+            [146.83, 174.61, 220.00, 261.63], // Dm7
+            [110.00, 130.81, 164.81, 220.00], // Am7
+            [116.54, 138.59, 174.61, 207.65]  // A#maj7
+          ];
+
+          const playAmbientChord = () => {
+            if (!this.isMusicEnabled || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const chordIdx = Math.floor(tempo / 4) % chordProg.length;
+            const notes = chordProg[chordIdx];
+
+            notes.forEach((freq, idx) => {
+              if (!this.ctx) return;
+              const osc = this.ctx.createOscillator();
+              const filter = this.ctx.createBiquadFilter();
+              const gainNode = this.ctx.createGain();
+
+              osc.connect(filter);
+              filter.connect(gainNode);
+              gainNode.connect(this.ctx.destination);
+
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, now);
+
+              filter.type = 'lowpass';
+              filter.frequency.setValueAtTime(150 + idx * 50, now);
+
+              gainNode.gain.setValueAtTime(0, now);
+              gainNode.gain.linearRampToValueAtTime(0.02, now + 0.5);
+              gainNode.gain.exponentialRampToValueAtTime(0.001, now + 1.95);
+
+              osc.start(now);
+              osc.stop(now + 2.0);
+            });
+
+            if (tempo % 2 === 0) {
+              const kick = this.ctx.createOscillator();
+              const kickGain = this.ctx.createGain();
+              kick.connect(kickGain);
+              kickGain.connect(this.ctx.destination);
+              kick.frequency.setValueAtTime(60, now);
+              kick.frequency.exponentialRampToValueAtTime(0.01, now + 0.15);
+              kickGain.gain.setValueAtTime(0.04, now);
+              kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+              kick.start(now);
+              kick.stop(now + 0.18);
+            }
+
+            tempo++;
+          };
+
+          this.musicInterval = setInterval(playAmbientChord, 1800);
+          playAmbientChord();
+        }
+
+        stopMusic() {
+          if (this.musicInterval) {
+            clearInterval(this.musicInterval);
+            this.musicInterval = null;
+          }
+          this.isMusicPlaying = false;
+        }
+      }
+
+      const Synth = new ProceduralSynthesizer();
+
+      // ----------------------------------------------------
+      // APP AUDIO SETTINGS INTERFACE TRIGGERS
+      // ----------------------------------------------------
+      function toggleAudioSfx() {
+        const active = !Synth.isSfxEnabled;
+        Synth.isSfxEnabled = active;
+        const btn = document.getElementById('sfx-toggle-btn');
+        if (active) {
+          btn.className = "p-1 rounded-md transition-all bg-white dark:bg-slate-800 text-cyan-600 dark:text-cyan-400 shadow-sm";
+          btn.innerHTML = `<i data-lucide="volume-2" class="h-3 w-3"></i>`;
+          Synth.playSoftTick();
+        } else {
+          btn.className = "p-1 rounded-md transition-all text-slate-400";
+          btn.innerHTML = `<i data-lucide="volume-x" class="h-3 w-3"></i>`;
+        }
+        lucide.createIcons();
+      }
+
+      function toggleAudioMusic() {
+        const active = !Synth.isMusicEnabled;
+        Synth.isMusicEnabled = active;
+        const btn = document.getElementById('music-toggle-btn');
+        if (active) {
+          btn.className = "p-1 rounded-md transition-all bg-gradient-to-tr from-cyan-500/10 to-purple-500/10 text-pink-500 border border-pink-500/20 animate-pulse";
+          Synth.startMusicArpeggiator();
+        } else {
+          btn.className = "p-1 rounded-md transition-all text-slate-400 hover:text-slate-800 dark:hover:text-gray-200";
+          Synth.stopMusic();
+        }
+        if (Synth.isSfxEnabled) Synth.playSoftTick();
+      }
+
+      function toggleManualPanel() {
+        const panel = document.getElementById('manual-panel');
+        panel.classList.toggle('hidden');
+        if (Synth.isSfxEnabled) Synth.playSoftTick();
+      }
+
+      // FULLSCREEN API COORDINATORS
+      function toggleFullscreenMode() {
+        if (Synth.isSfxEnabled) Synth.playSoftTick();
+        const btn = document.getElementById('fullscreen-btn');
+
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen()
+            .then(() => {
+              btn.innerHTML = `<i data-lucide="minimize" class="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400"></i>`;
+              lucide.createIcons();
+            })
+            .catch(err => console.warn(err));
+        } else {
+          document.exitFullscreen()
+            .then(() => {
+              btn.innerHTML = `<i data-lucide="maximize" class="h-3.5 w-3.5"></i>`;
+              lucide.createIcons();
+            })
+            .catch(err => console.warn(err));
+        }
+      }
+
+      // LIGHT MODE & DARK MODE CONVERTER SWITCH
+      function toggleThemeMode() {
+        isDarkThemeValue = !isDarkThemeValue;
+        if (Synth.isSfxEnabled) Synth.playSoftTick();
+
+        const btn = document.getElementById('theme-mode-btn');
+
+        if (isDarkThemeValue) {
+          document.documentElement.classList.add('dark');
+          document.body.classList.add('dark');
+          btn.innerHTML = `<i data-lucide="sun" class="h-3.5 w-3.5 text-cyan-400"></i>`;
+        } else {
+          document.documentElement.classList.remove('dark');
+          document.body.classList.remove('dark');
+          btn.innerHTML = `<i data-lucide="moon" class="h-3.5 w-3.5 text-purple-650"></i>`;
+        }
+
+        lucide.createIcons();
+        applyDynamicCardStyles();
+        renderGridUI();
+        renderHoldingShapesUI();
+      }
+
+      // Helpers to reset card styles programmatically
+      function applyDynamicCardStyles() {
+        const cards = document.querySelectorAll('.glass-style-card');
+        cards.forEach(card => {
+          if (isDarkThemeValue) {
+            card.classList.remove('glass-panel-light');
+            card.classList.add('glass-panel-dark');
+          } else {
+            card.classList.remove('glass-panel-dark');
+            card.classList.add('glass-panel-light');
+          }
+        });
+      }
+
+      // ----------------------------------------------------
+      // GAME INITIALIZATION & STATS LOGIC
+      // ----------------------------------------------------
+      window.addEventListener('DOMContentLoaded', () => {
+        // Load high scores
+        const savedHi = localStorage.getItem('gulberg_highscore');
+        if (savedHi) {
+          gameHighScore = parseInt(savedHi, 10);
+          document.getElementById('highscore-val').innerText = gameHighScore;
+        }
+
+        // Initialize state arrays
+        initGridBoard();
+        
+        // Sync cards
+        applyDynamicCardStyles();
+
+        // Render board UI
+        renderGridUI();
+
+        // Spawn holdings
+        generateNewHoldingShapes();
+
+        // Build leaderboard cache
+        initLeaderboardStorage();
+
+        // Render SVG Vector graphics
+        lucide.createIcons();
+
+        document.getElementById('logo-trigger').addEventListener('click', () => {
+          Synth.playSoftTick();
+        });
+      });
+
+      function initGridBoard() {
+        gridBoard = [];
+        for (let r = 0; r < GRID_SIZE; r++) {
+          const rowArr = [];
+          for (let c = 0; c < GRID_SIZE; c++) {
+            rowArr.push({
+              filled: false,
+              color: '',
+              glowColor: '',
+              clearing: false
+            });
+          }
+          gridBoard.push(rowArr);
+        }
+      }
+
+      function generateSingleRandomShape() {
+        const tempIdx = Math.floor(Math.random() * SHAPE_DECK_TEMPLATES.length);
+        const template = SHAPE_DECK_TEMPLATES[tempIdx];
+        
+        // Build an elegant multi-color cell assignment matrix for the block shape!
+        // This assigns a beautiful distinct gradient from our palettes to each active cell within the shape,
+        // making the block look like a stunning, vibrant multi-colored mosaic!
+        const cellColors = template.matrix.map((row, rIdx) => {
+          return row.map((val, cIdx) => {
+            if (val === 0) return null;
+            // Pick a complementary or sequential palette for each cell
+            const paletteIndex = (Math.floor(Math.random() * PALETTE_KEYS.length) + (rIdx * 2 + cIdx)) % PALETTE_KEYS.length;
+            const randomKey = PALETTE_KEYS[paletteIndex];
+            return COLOR_PALETTES[randomKey];
+          });
+        });
+
+        // Use the first cell's color as fallback defaults for legacy compatibility
+        const firstActiveCell = cellColors.flat().find(cell => cell !== null);
+        const defaultColor = firstActiveCell ? firstActiveCell.color : 'from-cyan-400 to-blue-500 bg-cyan-450';
+        const defaultGlow = firstActiveCell ? firstActiveCell.glow : '#06b6d4';
+
+        return {
+          id: 'shape_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now(),
+          matrix: template.matrix,
+          cellColors: cellColors, // New per-cell multi-color database
+          color: defaultColor,
+          glowColor: defaultGlow,
+          name: template.name
+        };
+      }
+
+      function generateNewHoldingShapes() {
+        currentHoldingShapes = [
+          generateSingleRandomShape(),
+          generateSingleRandomShape(),
+          generateSingleRandomShape()
+        ];
+        renderHoldingShapesUI();
+      }
+
+      // ----------------------------------------------------
+      // STATS MULTIPLIERS & CLEAR RENDERING PIPELINE
+      // ----------------------------------------------------
+      function updateScore(scoreToAdd) {
+        gameScore += scoreToAdd;
+        document.getElementById('score-val').innerText = gameScore;
+
+        if (gameScore > gameHighScore) {
+          gameHighScore = gameScore;
+          document.getElementById('highscore-val').innerText = gameHighScore;
+          localStorage.setItem('gulberg_highscore', gameHighScore.toString());
+        }
+      }
+
+      function changeCombo(nextVal) {
+        gameCombo = nextVal;
+        const valElem = document.getElementById('combo-val');
+        const cardElem = document.getElementById('combo-card-container');
+        const iconElem = document.getElementById('combo-badge-icon');
+        const stripElem = document.getElementById('combo-active-strip');
+
+        if (nextVal > gameMaxCombo) gameMaxCombo = nextVal;
+
+        if (nextVal > 0) {
+          valElem.innerText = nextVal + 'x';
+          valElem.className = 'text-base font-black font-mono text-pink-500 dark:text-pink-400 leading-none';
+          cardElem.className = "rounded-xl py-1.5 px-2 flex flex-col items-center justify-center relative overflow-hidden transition-all shadow-md bg-gradient-to-tr from-purple-500/10 via-pink-500/10 to-transparent border border-pink-500/30";
+          iconElem.className = 'h-2 w-2 text-orange-500 animate-bounce';
+          stripElem.className = 'absolute bottom-0 inset-x-0 h-0.5 bg-gradient-to-r from-purple-500 via-pink-500 to-red-500';
+        } else {
+          valElem.innerText = '0x';
+          valElem.className = 'text-base font-black font-mono text-slate-400 dark:text-slate-500 leading-none';
+          cardElem.className = 'rounded-xl py-1.5 px-2 flex flex-col items-center justify-center relative overflow-hidden transition-all shadow-sm border border-slate-200 dark:border-white/5';
+          iconElem.className = 'h-2 w-2 text-slate-400 dark:text-slate-500';
+          stripElem.className = 'absolute bottom-0 inset-x-0 h-0.5 bg-transparent';
+        }
+        lucide.createIcons();
+      }
+
+      function triggerFloatingPointsPopBubble(targetR, targetC, pointsText, isHighlight) {
+        const queryCell = document.getElementById(`grid-cell-${targetR}-${targetC}`);
+        if (!queryCell) return;
+
+        const rect = queryCell.getBoundingClientRect();
+        const popDiv = document.createElement('div');
+        popDiv.innerText = pointsText;
+        popDiv.className = `fixed z-50 font-black text-xs tracking-widest font-mono drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] pointer-events-none animate-pop-bubble ` + 
+          (isHighlight ? 'text-pink-500' : 'text-cyan-500');
+        
+        popDiv.style.left = `${rect.left + rect.width / 2 - 20}px`;
+        popDiv.style.top = `${rect.top - 15}px`;
+
+        document.getElementById('pop-container').appendChild(popDiv);
+
+        setTimeout(() => {
+          popDiv.remove();
+        }, 1200);
+      }
+
+      // ----------------------------------------------------
+      // STYLE MODIFIERS CODES
+      // ----------------------------------------------------
+      function setThemeType(t) {
+        activeThemeStyle = t;
+        
+        const pNeon = document.getElementById('theme-btn-neon');
+        const pGlass = document.getElementById('theme-btn-glass');
+        const pRetro = document.getElementById('theme-btn-retro');
+
+        [pNeon, pGlass, pRetro].forEach(el => {
+          el.className = 'px-1.5 py-0.5 text-[8.5px] rounded-md font-bold transition-all capitalize border border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-gray-200';
+        });
+
+        const activeBtn = document.getElementById(`theme-btn-${t}`);
+        activeBtn.className = 'px-1.5 py-0.5 text-[8.5px] rounded-md font-bold transition-all capitalize border border-transparent bg-white dark:bg-slate-850 text-cyan-600 dark:text-cyan-400 shadow-sm';
+
+        renderGridUI();
+        renderHoldingShapesUI();
+        if (Synth.isSfxEnabled) Synth.playSoftTick();
+      }
+
+      function renderGridUI() {
+        const container = document.getElementById('arcade-block-grid');
+        container.innerHTML = '';
+
+        const previewMap = new Map();
+        currentHoverCells.forEach(cell => {
+          previewMap.set(`${cell.row},${cell.col}`, cell);
+        });
+
+        for (let r = 0; r < GRID_SIZE; r++) {
+          for (let c = 0; c < GRID_SIZE; c++) {
+            const cellState = gridBoard[r][c];
+            const hasFilled = cellState.filled;
+            const isClearing = cellState.clearing;
+            const previewCell = previewMap.get(`${r},${c}`);
+
+            const cellDiv = document.createElement('div');
+            cellDiv.id = `grid-cell-${r}-${c}`;
+            cellDiv.className = `aspect-square relative flex items-center justify-center select-none overflow-hidden transition-all duration-150 rounded-lg `;
+
+            if (isClearing) {
+              cellDiv.className += 'scale-90 animate-cell-burst z-10';
+              cellDiv.style.color = cellState.glowColor;
+              cellDiv.style.backgroundColor = cellState.glowColor;
+              cellDiv.style.boxShadow = `0 0 25px ${cellState.glowColor}, inset 0 0 10px rgba(255,255,255,0.85)`;
+            } else if (hasFilled) {
+              
+              if (activeThemeStyle === 'neon') {
+                cellDiv.className += `bg-gradient-to-br ${cellState.color} border border-white/20 shadow-sm`;
+                cellDiv.style.boxShadow = `0 0 8px ${cellState.glowColor}aa, inset 1px 1px 1px rgba(255,255,255,0.45)`;
+              } else if (activeThemeStyle === 'glass') {
+                cellDiv.className += `bg-gradient-to-br ${cellState.color} border border-white/35 backdrop-blur-sm shadow-md opacity-90`;
+                cellDiv.style.boxShadow = 'inset 1px 1px 3px rgba(255,255,255,0.6)';
+              } else if (activeThemeStyle === 'retro') {
+                cellDiv.className += `bg-gradient-to-br ${cellState.color} !rounded-[4px] border-2 border-black classic-bevel shadow-[1.5px_1.5px_0px_#000]`;
+              }
+
+              if (activeThemeStyle !== 'retro') {
+                const shine = document.createElement('div');
+                shine.className = 'absolute top-0 left-0 w-full h-[35%] bg-gradient-to-b from-white/20 to-transparent pointer-events-none transform -skew-y-12';
+                cellDiv.appendChild(shine);
+              }
+
+            } else if (previewCell) {
+              if (activeThemeStyle === 'retro') {
+                cellDiv.className += 'border-2 border-dashed border-white/45 !rounded-[4px] cursor-pointer';
+                cellDiv.style.backgroundColor = `${previewCell.glowColor}50`;
+              } else {
+                cellDiv.className += 'animate-pulse border-2 border-dashed scale-[0.97] cursor-pointer';
+                cellDiv.style.borderColor = previewCell.glowColor;
+                cellDiv.style.backgroundColor = `${previewCell.glowColor}35`;
+                cellDiv.style.boxShadow = `0 0 10px ${previewCell.glowColor}`;
+              }
+            } else {
+              // Empty Cell slots styling
+              if (isDarkThemeValue) {
+                if (activeThemeStyle === 'neon') {
+                  cellDiv.className += 'bg-slate-950/50 hover:bg-cyan-950/15 border border-cyan-500/5 hover:border-cyan-500/15';
+                } else if (activeThemeStyle === 'glass') {
+                  cellDiv.className += 'bg-white/5 hover:bg-white/10 border border-white/5 hover:border-white/10 rounded-xl';
+                } else if (activeThemeStyle === 'retro') {
+                  cellDiv.className += 'bg-[#151c2d] hover:bg-[#1f2a40] border border-[#2d3a56] !rounded-sm';
+                }
+              } else {
+                if (activeThemeStyle === 'neon') {
+                  cellDiv.className += 'bg-white/30 hover:bg-cyan-50 border border-cyan-200/50 hover:border-cyan-400/40 shadow-inner';
+                } else if (activeThemeStyle === 'glass') {
+                  cellDiv.className += 'bg-white/40 hover:bg-white/60 border border-slate-200 rounded-xl shadow-inner';
+                } else if (activeThemeStyle === 'retro') {
+                  cellDiv.className += 'bg-[#f1f5f9] hover:bg-[#e2e8f0] border border-[#cbd5e1] !rounded-sm shadow-inner';
+                }
+              }
+
+              if (activeThemeStyle === 'retro') {
+                const coreDot = document.createElement('div');
+                coreDot.className = 'w-1 h-1 bg-slate-300 dark:bg-[#1d273c] rounded-full pointer-events-none';
+                cellDiv.appendChild(coreDot);
+              }
+            }
+
+            // Clickdrop trigger coordinators
+            cellDiv.addEventListener('click', () => handleCellGridClick(r, c));
+            cellDiv.addEventListener('mouseenter', () => handleCellMouseEnter(r, c));
+
+            container.appendChild(cellDiv);
+          }
+        }
+      }
+
+      function renderHoldingShapesUI() {
+        const tray = document.getElementById('holding-deck-tray');
+        tray.innerHTML = '';
+
+        currentHoldingShapes.forEach((shape, index) => {
+          if (!shape) {
+            const placeholder = document.createElement('div');
+            placeholder.className = 'aspect-square flex items-center justify-center border border-dashed border-slate-200 dark:border-white/5 rounded-2xl bg-slate-100/35 dark:bg-black/25';
+            placeholder.innerHTML = `<div class="w-2.5 h-2.5 rounded-full border border-slate-300 dark:border-white/5 bg-slate-200 dark:bg-white/5 animate-pulse"></div>`;
+            tray.appendChild(placeholder);
+            return;
+          }
+
+          const isSelected = selectedShapeIdx === index;
+          const maxDim = Math.max(shape.matrix.length, shape.matrix[0].length);
+          
+          let cellSizePx = 20;
+          if (maxDim === 1) {
+            cellSizePx = 32;
+          } else if (maxDim === 2) {
+            cellSizePx = 26;
+          } else if (maxDim === 3) {
+            cellSizePx = 18;
+          } else {
+            cellSizePx = 14;
+          }
+
+          const holderDiv = document.createElement('div');
+          holderDiv.id = `shape-holder-${index}`;
+          holderDiv.className = `aspect-square rounded-2xl flex flex-col items-center justify-center p-2.5 transition-all duration-200 cursor-grab active:cursor-grabbing border touch-none ` +
+            (isSelected 
+              ? 'bg-gradient-to-br from-cyan-500/10 via-purple-500/10 to-transparent border-cyan-400 shadow-md scale-102' 
+              : 'bg-slate-100 dark:bg-slate-950/45 hover:bg-slate-200 dark:hover:bg-slate-900/45 border-slate-200 dark:border-white/5 hover:border-slate-300 dark:hover:border-white/10');
+
+          const matrixContainer = document.createElement('div');
+          matrixContainer.className = 'flex flex-col gap-0.5 items-center justify-center';
+
+          shape.matrix.forEach((row, rIdx) => {
+            const rowDiv = document.createElement('div');
+            rowDiv.className = 'flex gap-0.5';
+
+            row.forEach((val, cIdx) => {
+              const pixelDiv = document.createElement('div');
+              pixelDiv.className = 'flex-shrink-0 relative overflow-hidden';
+              pixelDiv.style.width = `${cellSizePx}px`;
+              pixelDiv.style.height = `${cellSizePx}px`;
+
+              if (val === 0) {
+                pixelDiv.className += ' bg-transparent';
+              } else {
+                const cellColorObj = shape.cellColors[rIdx][cIdx];
+                if (activeThemeStyle === 'neon') {
+                  pixelDiv.className += ` bg-gradient-to-br ${cellColorObj.color} rounded-md border border-white/20`;
+                  pixelDiv.style.boxShadow = `0 0 6px ${cellColorObj.glow}aa, inset 1px 1px 1px rgba(255,255,255,0.35)`;
+                } else if (activeThemeStyle === 'glass') {
+                  pixelDiv.className += ` bg-gradient-to-br ${cellColorObj.color} rounded-lg border border-white/25 backdrop-blur-sm`;
+                  pixelDiv.style.boxShadow = 'inset 1px 1px 2px rgba(255,255,255,0.5)';
+                } else if (activeThemeStyle === 'retro') {
+                  pixelDiv.className += ` bg-gradient-to-br ${cellColorObj.color} !rounded-[3px] border-[1.5px] border-black classic-bevel shadow-[1px_1px_0px_#000]`;
+                }
+
+                if (activeThemeStyle !== 'retro') {
+                  const subShine = document.createElement('div');
+                  subShine.className = 'absolute top-0 left-0 w-full h-[40%] bg-gradient-to-b from-white/20 to-transparent pointer-events-none -skew-y-12';
+                  pixelDiv.appendChild(subShine);
+                }
+              }
+
+              rowDiv.appendChild(pixelDiv);
+            });
+            matrixContainer.appendChild(rowDiv);
+          });
+
+          holderDiv.appendChild(matrixContainer);
+
+          const labelTag = document.createElement('span');
+          if (isSelected) {
+            labelTag.className = 'text-[7.5px] font-bold text-cyan-600 dark:text-cyan-400 mt-1.5 tracking-widest uppercase font-mono animate-pulse leading-none bg-cyan-500/10 px-1 py-0.5 rounded';
+            labelTag.innerText = 'READY';
+          } else {
+            labelTag.className = 'text-[7.5px] font-bold text-slate-400 dark:text-slate-500 mt-1.5 tracking-widest uppercase font-mono leading-none';
+            labelTag.innerText = 'DRAG/TAP';
+          }
+          holderDiv.appendChild(labelTag);
+
+          // Pointer down and drag events binding
+          holderDiv.addEventListener('pointerdown', (e) => triggerShapeHoldingDragStart(e, shape, index));
+          holderDiv.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerShapeHoldingDeckSelect(shape, index);
+          });
+
+          tray.appendChild(holderDiv);
+        });
+      }
+
+      // ----------------------------------------------------
+      // HOVER PREVIEWS AND DRAG CALCULATIONS Engine
+      // ----------------------------------------------------
+      function checkPlacementAllowed(board, shape, targetRow, targetCol) {
+        const matrix = shape.matrix;
+        const shRowLen = matrix.length;
+        const shColLen = matrix[0].length;
+
+        for (let r = 0; r < shRowLen; r++) {
+          for (let c = 0; c < shColLen; c++) {
+            if (matrix[r][c] === 1) {
+              const grR = targetRow + r;
+              const grC = targetCol + c;
+
+              if (grR < 0 || grR >= GRID_SIZE || grC < 0 || grC >= GRID_SIZE) {
+                return false;
+              }
+
+              if (board[grR][grC].filled) {
+                return false;
+              }
+            }
+          }
+        }
+        return true;
+      }
+
+      function updateActivePreviewGrid(shape, r, c) {
+        if (checkPlacementAllowed(gridBoard, shape, r, c)) {
+          const buffer = [];
+          const matrix = shape.matrix;
+          for (let ri = 0; ri < matrix.length; ri++) {
+            for (let ci = 0; ci < matrix[0].length; ci++) {
+              if (matrix[ri][ci] === 1) {
+                const cellColorObj = shape.cellColors[ri][ci];
+                buffer.push({
+                  row: r + ri,
+                  col: c + ci,
+                  color: cellColorObj.color,
+                  glowColor: cellColorObj.glow
+                });
+              }
+            }
+          }
+          currentHoverCells = buffer;
+          currentHoverRow = r;
+          currentHoverCol = c;
+        } else {
+          currentHoverCells = [];
+          currentHoverRow = null;
+          currentHoverCol = null;
+        }
+        renderGridUI();
+      }
+
+      function triggerShapeHoldingDeckSelect(shape, idx) {
+        if (selectedShapeIdx === idx) {
+          selectedShapeObj = null;
+          selectedShapeIdx = null;
+          currentHoverCells = [];
+          document.getElementById('action-tip-banner').style.display = 'none';
+        } else {
+          selectedShapeObj = shape;
+          selectedShapeIdx = idx;
+          document.getElementById('action-tip-banner').style.display = 'flex';
+          if (Synth.isSfxEnabled) Synth.playSoftTick();
+        }
+        renderHoldingShapesUI();
+      }
+
+      function handleCellGridClick(r, c) {
+        if (!selectedShapeObj || selectedShapeIdx === null) return;
+
+        if (checkPlacementAllowed(gridBoard, selectedShapeObj, r, c)) {
+          placeBlockShapeCore(selectedShapeObj, selectedShapeIdx, r, c);
+          selectedShapeObj = null;
+          selectedShapeIdx = null;
+          document.getElementById('action-tip-banner').style.display = 'none';
+        } else {
+          Synth.playBuzzerIllegal();
+        }
+      }
+
+      function handleCellMouseEnter(r, c) {
+        if (!selectedShapeObj) return;
+        updateActivePreviewGrid(selectedShapeObj, r, c);
+      }
+
+      function triggerShapeHoldingDragStart(e, shape, idx) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+
+        draggedElementSource = e.currentTarget;
+        try {
+          draggedElementSource.setPointerCapture(e.pointerId);
+        } catch (err) {}
+
+        selectedShapeObj = null;
+        selectedShapeIdx = null;
+        document.getElementById('action-tip-banner').style.display = 'none';
+
+        draggedShapeObj = shape;
+        draggedShapeIdx = idx;
+
+        const ghost = document.getElementById('floating-drag-ghost');
+        ghost.innerHTML = '';
+        ghost.style.display = 'flex';
+
+        const ghostCellSizeClass = 'w-7 h-7';
+
+        shape.matrix.forEach((row, rIdx) => {
+          const blockRow = document.createElement('div');
+          blockRow.className = 'flex gap-1';
+
+          row.forEach((v, cIdx) => {
+            const pixel = document.createElement('div');
+            pixel.className = `${ghostCellSizeClass} flex-shrink-0 relative overflow-hidden `;
+
+            if (v === 0) {
+              pixel.className += 'bg-transparent';
+            } else {
+              const cellColorObj = shape.cellColors[rIdx][cIdx];
+              if (activeThemeStyle === 'neon') {
+                pixel.className += `bg-gradient-to-br ${cellColorObj.color} rounded-md border border-white/20`;
+                pixel.style.boxShadow = `0 0 10px ${cellColorObj.glow}, inset 1px 1px 1px rgba(255,255,255,0.4)`;
+              } else if (activeThemeStyle === 'glass') {
+                pixel.className += `bg-gradient-to-br ${cellColorObj.color} rounded-lg border border-white/25 backdrop-blur-sm shadow-md`;
+              } else if (activeThemeStyle === 'retro') {
+                pixel.className += `bg-gradient-to-br ${cellColorObj.color} !rounded-[3px] border-[1.5px] border-black classic-bevel shadow-[1.5px_1.5px_0px_#000]`;
+              }
+
+              if (activeThemeStyle !== 'retro') {
+                const subShine = document.createElement('div');
+                subShine.className = 'absolute top-0 left-0 w-full h-[35%] bg-gradient-to-b from-white/20 to-transparent pointer-events-none transform -skew-y-12';
+                pixel.appendChild(subShine);
+              }
+            }
+
+            blockRow.appendChild(pixel);
+          });
+          ghost.appendChild(blockRow);
+        });
+
+        const ghostCellVal = 28;
+        const widthGhost = shape.matrix[0].length * ghostCellVal + (shape.matrix[0].length - 1) * 4;
+        const heightGhost = shape.matrix.length * ghostCellVal + (shape.matrix.length - 1) * 4;
+
+        dragOffset = {
+          x: widthGhost / 2,
+          y: heightGhost / 2
+        };
+
+        ghost.style.left = `${e.clientX - dragOffset.x}px`;
+        ghost.style.top = `${e.clientY - dragOffset.y - 45}px`;
+
+        document.body.classList.add('drag-active');
+
+        window.addEventListener('pointermove', onDraggingPointerMove);
+        window.addEventListener('pointerup', onDraggingPointerUp);
+
+        if (Synth.isSfxEnabled) Synth.playSoftTick();
+      }
+
+      function onDraggingPointerMove(e) {
+        if (!draggedShapeObj) return;
+
+        const ghost = document.getElementById('floating-drag-ghost');
+        ghost.style.left = `${e.clientX - dragOffset.x}px`;
+        ghost.style.top = `${e.clientY - dragOffset.y - 45}px`;
+
+        const testX = e.clientX;
+        const testY = e.clientY - 45;
+
+        const gridElement = document.getElementById('arcade-block-grid');
+        if (gridElement) {
+          const rect = gridElement.getBoundingClientRect();
+          if (testX >= rect.left && testX <= rect.right && testY >= rect.top && testY <= rect.bottom) {
+            const pctX = (testX - rect.left) / rect.width;
+            const pctY = (testY - rect.top) / rect.height;
+            const hoverC = Math.floor(pctX * 8);
+            const hoverR = Math.floor(pctY * 8);
+
+            if (hoverR >= 0 && hoverR < 8 && hoverC >= 0 && hoverC < 8) {
+              const rOffset = Math.floor(draggedShapeObj.matrix.length / 2);
+              const cOffset = Math.floor(draggedShapeObj.matrix[0].length / 2);
+
+              let targetRow = hoverR - rOffset;
+              let targetCol = hoverC - cOffset;
+
+              targetRow = Math.max(0, Math.min(8 - draggedShapeObj.matrix.length, targetRow));
+              targetCol = Math.max(0, Math.min(8 - draggedShapeObj.matrix[0].length, targetCol));
+
+              updateActivePreviewGrid(draggedShapeObj, targetRow, targetCol);
+              return;
+            }
+          }
+        }
+
+        currentHoverCells = [];
+        currentHoverRow = null;
+        currentHoverCol = null;
+        renderGridUI();
+      }
+
+      function onDraggingPointerUp(e) {
+        if (!draggedShapeObj) return;
+
+        window.removeEventListener('pointermove', onDraggingPointerMove);
+        window.removeEventListener('pointerup', onDraggingPointerUp);
+
+        if (draggedElementSource) {
+          try {
+            draggedElementSource.releasePointerCapture(e.pointerId);
+          } catch(err) {}
+          draggedElementSource = null;
+        }
+
+        document.body.classList.remove('drag-active');
+        document.getElementById('floating-drag-ghost').style.display = 'none';
+
+        if (currentHoverCells.length > 0 && currentHoverRow !== null && currentHoverCol !== null) {
+          placeBlockShapeCore(draggedShapeObj, draggedShapeIdx, currentHoverRow, currentHoverCol);
+        } else {
+          if (Synth.isSfxEnabled) Synth.playSoftTick();
+        }
+
+        draggedShapeObj = null;
+        draggedShapeIdx = null;
+        currentHoverCells = [];
+        currentHoverRow = null;
+        currentHoverCol = null;
+
+        renderGridUI();
+        renderHoldingShapesUI();
+      }
+
+      // ----------------------------------------------------
+      // CONSOLIDATED PLACEMENT MOVE AND REFITTING CORE
+      // ----------------------------------------------------
+      function placeBlockShapeCore(shape, trayIdx, trRow, trCol) {
+        const matrix = shape.matrix;
+
+        for (let r = 0; r < matrix.length; r++) {
+          for (let c = 0; c < matrix[0].length; c++) {
+            if (matrix[r][c] === 1) {
+              const gbR = trRow + r;
+              const gbC = trCol + c;
+              const cellColorObj = shape.cellColors[r][c];
+              gridBoard[gbR][gbC] = {
+                filled: true,
+                color: cellColorObj.color,
+                glowColor: cellColorObj.glow,
+                clearing: false
+              };
+            }
+          }
+        }
+
+        Synth.playThumpPlace();
+
+        const filledCellsCount = matrix.flat().filter(x => x === 1).length;
+        let turnPointsAccumulation = filledCellsCount * 10;
+
+        currentHoldingShapes[trayIdx] = null;
+
+        const rowsToClear = [];
+        const colsToClear = [];
+
+        for (let r = 0; r < GRID_SIZE; r++) {
+          let rowIsFull = true;
+          for (let c = 0; c < GRID_SIZE; c++) {
+            if (!gridBoard[r][c].filled) {
+              rowIsFull = false;
+              break;
+            }
+          }
+          if (rowIsFull) rowsToClear.push(r);
+        }
+
+        for (let c = 0; c < GRID_SIZE; c++) {
+          let colIsFull = true;
+          for (let r = 0; r < GRID_SIZE; r++) {
+            if (!gridBoard[r][c].filled) {
+              colIsFull = false;
+              break;
+            }
+          }
+          if (colIsFull) colsToClear.push(c);
+        }
+
+        const linesCount = rowsToClear.length + colsToClear.length;
+
+        if (linesCount > 0) {
+          rowsToClear.forEach(r => {
+            for (let c = 0; c < GRID_SIZE; c++) {
+              gridBoard[r][c].clearing = true;
+            }
+          });
+          colsToClear.forEach(c => {
+            for (let r = 0; r < GRID_SIZE; r++) {
+              gridBoard[r][c].clearing = true;
+            }
+          });
+
+          const nextComboNum = gameCombo + 1;
+          const lineGains = (linesCount * 100) * nextComboNum;
+          turnPointsAccumulation += lineGains;
+
+          updateScore(turnPointsAccumulation);
+          changeCombo(nextComboNum);
+
+          triggerFloatingPointsPopBubble(trRow, trCol, `+${turnPointsAccumulation} COMBO!`, linesCount > 1);
+
+          renderGridUI();
+
+          setTimeout(() => {
+            for (let r = 0; r < GRID_SIZE; r++) {
+              for (let c = 0; c < GRID_SIZE; c++) {
+                if (gridBoard[r][c].clearing) {
+                  gridBoard[r][c] = {
+                    filled: false,
+                    color: '',
+                    glowColor: '',
+                    clearing: false
+                  };
+                }
+              }
+            }
+
+            Synth.playChimeClear(nextComboNum);
+            finalizeBoardPostPlacement();
+
+          }, 350);
+
+        } else {
+          changeCombo(0);
+          updateScore(turnPointsAccumulation);
+          finalizeBoardPostPlacement();
+        }
+
+        blocksPlacedCount++;
+      }
+
+      function finalizeBoardPostPlacement() {
+        const shapesLeft = currentHoldingShapes.filter(s => s !== null).length;
+        if (shapesLeft === 0) {
+          generateNewHoldingShapes();
+          if (Synth.isSfxEnabled) Synth.playSoftTick();
+        } else {
+          renderHoldingShapesUI();
+        }
+
+        renderGridUI();
+        triggerGameOverCheck();
+      }
+
+      function triggerGameOverCheck() {
+        const remaining = currentHoldingShapes.filter(s => s !== null);
+        if (remaining.length === 0) return;
+
+        for (const shape of remaining) {
+          const rowsBound = GRID_SIZE - shape.matrix.length;
+          const colsBound = GRID_SIZE - shape.matrix[0].length;
+
+          for (let r = 0; r <= rowsBound; r++) {
+            for (let c = 0; c <= colsBound; c++) {
+              if (checkPlacementAllowed(gridBoard, shape, r, c)) {
+                return;
+              }
+            }
+          }
+        }
+
+        openGameOverScreenModal();
+      }
+
+      // ----------------------------------------------------
+      // LOCAL LEADERBOARDS & GAMEOVER SCREEN
+      // ----------------------------------------------------
+      function openGameOverScreenModal() {
+        Synth.playGameOverSweep();
+
+        document.getElementById('go-final-score').innerText = gameScore;
+        document.getElementById('go-pb-status').innerHTML = `<i data-lucide="award" class="h-3.5 w-3.5 text-yellow-400"></i> BEST HIGH SCORE: ${gameHighScore}`;
+
+        if (gameScore >= gameHighScore && gameScore > 0) {
+          document.getElementById('new-record-tag').classList.remove('hidden');
+        } else {
+          document.getElementById('new-record-tag').classList.add('hidden');
+        }
+
+        document.getElementById('stat-blocks').innerText = blocksPlacedCount;
+        document.getElementById('stat-combo').innerText = gameMaxCombo + 'x';
+
+        document.getElementById('gameover-modal-overlay').classList.remove('hidden');
+        document.getElementById('submission-card-form').classList.remove('hidden');
+
+        renderLocalScoresDisplayList();
+        lucide.createIcons();
+      }
+
+      function initLeaderboardStorage() {
+        const boardsExist = localStorage.getItem('gulberg_leaders');
+        if (!boardsExist) {
+          const defaultSeed = [
+            { name: 'CHAMP_GULBERG', score: 1200, date: '2026-06-01' },
+            { name: 'ARCADE_BOSS', score: 850, date: '2026-06-03' },
+            { name: 'NEON_RIDER', score: 500, date: '2026-06-05' }
+          ];
+          localStorage.setItem('gulberg_leaders', JSON.stringify(defaultSeed));
+        }
+      }
+
+      function renderLocalScoresDisplayList() {
+        const listDiv = document.getElementById('modal-scores-list');
+        listDiv.innerHTML = '';
+
+        const scoreFeed = JSON.parse(localStorage.getItem('gulberg_leaders') || '[]');
+
+        if (scoreFeed.length === 0) {
+          listDiv.innerHTML = `<p class="text-gray-500 text-center py-2">No scores listed yet. High five!</p>`;
+          return;
+        }
+
+        scoreFeed.forEach((record, idx) => {
+          const row = document.createElement('div');
+          row.className = "flex items-center justify-between py-1 border-b border-white/5 last:border-0 text-gray-300";
+          row.innerHTML = `
+            <span class="flex items-center gap-1.5">
+              <span class="text-[9px] text-gray-500 font-bold w-4">#${idx + 1}</span>
+              <span class="font-extrabold text-white">${record.name}</span>
+            </span>
+            <span class="flex items-center gap-2">
+              <span class="text-[9.5px] text-gray-500">${record.date}</span>
+              <span class="font-black text-white w-12 text-right">${record.score}</span>
+            </span>
+          `;
+          listDiv.appendChild(row);
+        });
+      }
+
+      document.getElementById('submission-card-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('player-initials-input');
+        const username = input.value.trim().toUpperCase() || 'ARCADE_FAN';
+
+        const newScoreObj = {
+          name: username.slice(0, 15),
+          score: gameScore,
+          date: new Date().toISOString().split('T')[0]
+        };
+
+        const activeFeed = JSON.parse(localStorage.getItem('gulberg_leaders') || '[]');
+        const updatedFeed = [...activeFeed, newScoreObj]
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 5);
+
+        localStorage.setItem('gulberg_leaders', JSON.stringify(updatedFeed));
+        
+        document.getElementById('submission-card-form').classList.add('hidden');
+        renderLocalScoresDisplayList();
+
+        if (Synth.isSfxEnabled) Synth.playChimeClear(2);
+      });
+
+      // ----------------------------------------------------
+      // RESET CONTROLLERS
+      // ----------------------------------------------------
+      function triggerBoardReset() {
+        const frame = document.getElementById('grid-container-wrapper');
+        frame.style.opacity = '0.35';
+        frame.style.transform = 'scale(0.95)';
+
+        setTimeout(() => {
+          gameScore = 0;
+          gameCombo = 0;
+          gameMaxCombo = 0;
+          blocksPlacedCount = 0;
+
+          document.getElementById('score-val').innerText = '0';
+          changeCombo(0);
+
+          initGridBoard();
+          renderGridUI();
+          generateNewHoldingShapes();
+
+          frame.style.opacity = '1';
+          frame.style.transform = 'scale(1)';
+
+          if (Synth.isSfxEnabled) Synth.playChimeClear(1);
+        }, 200);
+      }
+
+      function restartFromGameOver() {
+        document.getElementById('gameover-modal-overlay').classList.add('hidden');
+        triggerBoardReset();
+      }
+
+      function triggerBoardRevive(e) {
+        const filledCells = [];
+        for (let r = 0; r < GRID_SIZE; r++) {
+          for (let c = 0; c < GRID_SIZE; c++) {
+            if (gridBoard[r][c] && gridBoard[r][c].filled) {
+              filledCells.push({ r, c });
+            }
+          }
+        }
+
+        if (filledCells.length > 0) {
+          filledCells.sort(() => Math.random() - 0.5);
+
+          const countToClear = Math.ceil(filledCells.length / 2);
+          for (let i = 0; i < countToClear; i++) {
+            const { r, c } = filledCells[i];
+            gridBoard[r][c] = {
+              filled: false,
+              color: '',
+              glowColor: '',
+              clearing: false
+            };
+          }
+
+          triggerFloatingPointsPopBubble(3, 3, "REVIVED!", false);
+        }
+
+        document.getElementById('gameover-modal-overlay').classList.add('hidden');
+        renderGridUI();
+        renderHoldingShapesUI();
+
+        if (Synth.isSfxEnabled) {
+          Synth.playChimeClear(3);
+        }
+      }
+    </script>
+  </body>
+</html>
